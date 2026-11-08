@@ -17,6 +17,14 @@ class Severity(str, Enum):
     CRITICAL = "CRITICAL"
 
 
+class EngineState(str, Enum):
+    """Explicit lifecycle states for the Sentinel engine."""
+    INITIALIZED = "INITIALIZED"
+    RUNNING_OFFLINE = "RUNNING_OFFLINE"
+    RUNNING_LIVE = "RUNNING_LIVE"
+    STOPPED = "STOPPED"
+
+
 class FrameSubtype(int, Enum):
     ASSOC_REQ = 0
     ASSOC_RESP = 1
