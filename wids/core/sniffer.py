@@ -4,7 +4,7 @@ import os
 from scapy.all import sniff, PcapReader
 
 from wids.core.parser import FrameParser
-from wids.core.models import ParsedFrame
+from wids.core.models import ParsedFrame, SnifferState, SNIFFER_TRANSITIONS
 
 
 class PacketSource:
@@ -19,24 +19,42 @@ class PacketSource:
         self.pcap_file = pcap_file
         self.bpf_filter = bpf_filter or "type mgt"
         self.callback = packet_callback
-        self.running = False
+        self.state: SnifferState = SnifferState.IDLE
         self.packets_processed = 0
+
+    @property
+    def running(self) -> bool:
+        return self.state == SnifferState.RUNNING
+
+    def _transition(self, new_state: SnifferState) -> None:
+        allowed = SNIFFER_TRANSITIONS.get(self.state, frozenset())
+        if new_state not in allowed:
+            raise RuntimeError(f"Invalid sniffer state transition: {self.state.value} -> {new_state.value}")
+        self.state = new_state
 
     def start(self, count: int = 0) -> None:
         """Start capturing packets."""
-        self.running = True
+        if count < 0:
+            raise ValueError("Packet count must be non-negative.")
+        if not self.pcap_file and not self.interface:
+            raise ValueError("Either an interface or a pcap_file must be specified.")
+
+        self._transition(SnifferState.RUNNING)
         self.packets_processed = 0
 
-        if self.pcap_file:
-            self._read_pcap(count)
-        elif self.interface:
-            self._sniff_live(count)
-        else:
-            raise ValueError("Either an interface or a pcap_file must be specified.")
+        try:
+            if self.pcap_file:
+                self._read_pcap(count)
+            elif self.interface:
+                self._sniff_live(count)
+        finally:
+            if self.state != SnifferState.STOPPED:
+                self._transition(SnifferState.STOPPED)
 
     def stop(self) -> None:
         """Stop packet processing."""
-        self.running = False
+        if self.state != SnifferState.STOPPED:
+            self._transition(SnifferState.STOPPED)
 
     def _handle_packet(self, raw_pkt) -> None:
         """Process an individual raw Scapy packet safely."""

@@ -85,7 +85,7 @@ class BeaconDriftDetector(BaseDetector):
                 is_backward_reorder = (prev_seq - curr_seq) <= 20
 
             # Abnormal sequence jump forward
-            if time_diff < 0.5 and (200 < forward_diff < 3800) and not is_backward_reorder:
+            if 0.0 <= time_diff < 0.5 and (200 < forward_diff < 3800) and not is_backward_reorder:
                 if curr_time - self._cooldown.get(f"seq_{bssid_lower}", 0.0) > 10.0:
                     self._cooldown[f"seq_{bssid_lower}"] = curr_time
                     alerts.append(

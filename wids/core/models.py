@@ -25,6 +25,36 @@ class EngineState(str, Enum):
     STOPPED = "STOPPED"
 
 
+ENGINE_TRANSITIONS: Dict[EngineState, frozenset] = {
+    EngineState.INITIALIZED: frozenset({
+        EngineState.RUNNING_OFFLINE,
+        EngineState.RUNNING_LIVE,
+        EngineState.STOPPED,
+    }),
+    EngineState.RUNNING_OFFLINE: frozenset({EngineState.STOPPED}),
+    EngineState.RUNNING_LIVE: frozenset({EngineState.STOPPED}),
+    EngineState.STOPPED: frozenset({
+        EngineState.RUNNING_OFFLINE,
+        EngineState.RUNNING_LIVE,
+        EngineState.STOPPED,
+    }),
+}
+
+
+class SnifferState(str, Enum):
+    """Explicit lifecycle states for PacketSource."""
+    IDLE = "IDLE"
+    RUNNING = "RUNNING"
+    STOPPED = "STOPPED"
+
+
+SNIFFER_TRANSITIONS: Dict[SnifferState, frozenset] = {
+    SnifferState.IDLE: frozenset({SnifferState.RUNNING, SnifferState.STOPPED}),
+    SnifferState.RUNNING: frozenset({SnifferState.STOPPED}),
+    SnifferState.STOPPED: frozenset({SnifferState.RUNNING, SnifferState.STOPPED}),
+}
+
+
 class FrameSubtype(int, Enum):
     ASSOC_REQ = 0
     ASSOC_RESP = 1

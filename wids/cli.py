@@ -5,6 +5,7 @@ import sys
 import os
 
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 
 from wids import __version__
@@ -49,11 +50,15 @@ def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
 
+    if args.count < 0:
+        console.print("[bold red]--count must be a non-negative integer.[/bold red]")
+        return 1
+
     if args.config:
         try:
             config = SentinelConfig.from_json(args.config)
         except Exception as e:
-            console.print(f"[bold red]Config error: {e}[/bold red]")
+            console.print(f"[bold red]Config error: {escape(str(e))}[/bold red]")
             return 1
     else:
         config = SentinelConfig()
@@ -79,7 +84,7 @@ def main() -> int:
     banner = (
         f"[bold cyan]wids-sentinel[/bold cyan] [green]v{__version__}[/green]\n"
         f"Authorized APs: [bold yellow]{len(config.authorized_aps)}[/bold yellow] | "
-        f"Alert Log: [bold white]{config.alert_log_file}[/bold white]"
+        f"Alert Log: [bold white]{escape(str(config.alert_log_file))}[/bold white]"
     )
     console.print(Panel(banner, border_style="cyan"))
 
@@ -88,16 +93,16 @@ def main() -> int:
 
     try:
         if args.read_pcap:
-            console.print(f"[bold green]Inspecting PCAP:[/bold green] {args.read_pcap}")
+            console.print(f"[bold green]Inspecting PCAP:[/bold green] {escape(str(args.read_pcap))}")
             engine.start_offline(args.read_pcap, max_count=args.count)
         elif args.interface:
-            console.print(f"[bold green]Sniffing on:[/bold green] {args.interface}")
+            console.print(f"[bold green]Sniffing on:[/bold green] {escape(str(args.interface))}")
             engine.start_live(args.interface, max_count=args.count)
     except KeyboardInterrupt:
         console.print("\n[yellow]Stopping capture...[/yellow]")
         engine.stop()
     except Exception as e:
-        console.print(f"[bold red]Error: {e}[/bold red]")
+        console.print(f"[bold red]Error: {escape(str(e))}[/bold red]")
         return 1
     finally:
         if engine.frames_inspected > 0 or engine.start_time > 0:

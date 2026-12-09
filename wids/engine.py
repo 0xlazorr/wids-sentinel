@@ -5,7 +5,7 @@ from rich.console import Console
 from rich.table import Table
 
 from wids.config import SentinelConfig
-from wids.core.models import ParsedFrame, Alert, AccessPoint, FrameSubtype, EngineState
+from wids.core.models import ParsedFrame, Alert, AccessPoint, FrameSubtype, EngineState, ENGINE_TRANSITIONS
 from wids.core.sniffer import PacketSource
 from wids.alerts.handler import AlertHandler
 from wids.detectors.base import BaseDetector
@@ -39,23 +39,39 @@ class SentinelEngine:
         self.current_source: Optional[PacketSource] = None
         self.state = EngineState.INITIALIZED
 
+    def _transition(self, new_state: EngineState) -> None:
+        """Validate and apply an explicit engine lifecycle transition."""
+        allowed = ENGINE_TRANSITIONS.get(self.state, frozenset())
+        if new_state not in allowed:
+            raise RuntimeError(f"Invalid engine state transition: {self.state.value} -> {new_state.value}")
+        self.state = new_state
+
     def start_offline(self, pcap_path: str, max_count: int = 0) -> None:
         """Run engine against an offline PCAP file."""
-        self.state = EngineState.RUNNING_OFFLINE
+        self._transition(EngineState.RUNNING_OFFLINE)
         self.start_time = time.time()
         self.current_source = PacketSource(pcap_file=pcap_path, packet_callback=self.process_frame)
-        self.current_source.start(count=max_count)
+        try:
+            self.current_source.start(count=max_count)
+        finally:
+            if self.state != EngineState.STOPPED:
+                self._transition(EngineState.STOPPED)
 
     def start_live(self, interface: str, max_count: int = 0) -> None:
         """Run engine against a live monitor-mode wireless interface."""
-        self.state = EngineState.RUNNING_LIVE
+        self._transition(EngineState.RUNNING_LIVE)
         self.start_time = time.time()
         self.current_source = PacketSource(interface=interface, packet_callback=self.process_frame)
-        self.current_source.start(count=max_count)
+        try:
+            self.current_source.start(count=max_count)
+        finally:
+            if self.state != EngineState.STOPPED:
+                self._transition(EngineState.STOPPED)
 
     def stop(self) -> None:
         """Stop packet capture cleanly."""
-        self.state = EngineState.STOPPED
+        if self.state != EngineState.STOPPED:
+            self._transition(EngineState.STOPPED)
         if self.current_source:
             self.current_source.stop()
 

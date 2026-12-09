@@ -48,14 +48,23 @@ class SentinelConfig:
         with open(file_path, "r", encoding="utf-8") as f:
             data = json.load(f)
 
+        if not isinstance(data, dict):
+            raise ValueError("Configuration JSON root must be an object.")
+
+        raw_aps = data.get("authorized_aps", [])
+        if not isinstance(raw_aps, list):
+            raise ValueError("'authorized_aps' must be a list.")
+
         auth_aps: Dict[str, AuthorizedAP] = {}
-        for item in data.get("authorized_aps", []):
+        for item in raw_aps:
+            if not isinstance(item, dict):
+                continue
             raw_bssid = item.get("bssid")
             if not raw_bssid:
                 continue
             bssid = str(raw_bssid).strip().lower()
             auth_aps[bssid] = AuthorizedAP(
-                ssid=item.get("ssid", "").strip(),
+                ssid=str(item.get("ssid", "")).strip(),
                 bssid=bssid,
                 channel=item.get("channel"),
                 expected_crypto=item.get("expected_crypto"),

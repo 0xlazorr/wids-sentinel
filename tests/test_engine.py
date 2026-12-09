@@ -74,3 +74,29 @@ def test_engine_offline_pcap_execution(base_config):
             os.remove(pcap_path)
         if os.path.exists(json_path):
             os.remove(json_path)
+
+
+def test_engine_fsm_and_alert_handler_bounding(base_config):
+    import pytest
+    from wids.core.models import Alert, EngineState, Severity
+
+    handler = AlertHandler(output_file=None, max_alerts=3)
+    for i in range(5):
+        handler.handle(Alert(rule_name="TEST", severity=Severity.HIGH, description=f"alert {i}"))
+
+    assert len(handler.alerts) == 3
+    summary = handler.get_summary()
+    assert summary["HIGH"] == 5
+    assert summary["TOTAL"] == 5
+
+    engine = SentinelEngine(config=base_config, alert_handler=handler)
+    assert engine.state == EngineState.INITIALIZED
+    engine.stop()
+    assert engine.state == EngineState.STOPPED
+
+    # Invalid direct transition while running
+    engine._transition(EngineState.RUNNING_OFFLINE)
+    with pytest.raises(RuntimeError):
+        engine._transition(EngineState.RUNNING_LIVE)
+    engine.stop()
+    assert engine.state == EngineState.STOPPED

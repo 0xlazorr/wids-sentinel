@@ -65,23 +65,27 @@ class EvilTwinDetector(BaseDetector):
         bssid_lower = bssid.lower()
 
         # Prevent unbounded growth of tracking collections
-        if len(self.ssid_to_bssids) > 2000:
+        if len(self.ssid_to_bssids) > 2000 and ssid not in self.ssid_to_bssids:
             self.ssid_to_bssids.clear()
         if len(self._alert_timestamps) > 2000:
             self._alert_timestamps.clear()
 
-        self.ssid_to_bssids[ssid].add(bssid_lower)
+        if len(self.ssid_to_bssids[ssid]) < 256:
+            self.ssid_to_bssids[ssid].add(bssid_lower)
 
         # Check against authorized AP profiles
         authorized_ap = self.config.authorized_aps.get(bssid_lower)
         is_known_authorized = authorized_ap is not None
 
         # Prevent unbounded growth of observed APs
-        if len(self.observed_aps) > 5000 and bssid_lower not in self.observed_aps:
+        if len(self.observed_aps) >= 5000 and bssid_lower not in self.observed_aps:
             now = frame.timestamp
             stale_keys = [k for k, v in self.observed_aps.items() if now - v.last_seen > 3600]
             for sk in stale_keys:
                 del self.observed_aps[sk]
+            if len(self.observed_aps) >= 5000:
+                for old_k in list(self.observed_aps.keys())[:1000]:
+                    del self.observed_aps[old_k]
 
         # Record / Update observed AP
         if bssid_lower not in self.observed_aps:

@@ -54,7 +54,8 @@ class KarmaDetector(BaseDetector):
         if len(self._alert_timestamps) > 1000:
             self._alert_timestamps.clear()
 
-        self._bssid_ssids[bssid_lower].add(ssid)
+        if len(self._bssid_ssids[bssid_lower]) < 100:
+            self._bssid_ssids[bssid_lower].add(ssid)
 
         distinct_ssids = self._bssid_ssids[bssid_lower]
 
